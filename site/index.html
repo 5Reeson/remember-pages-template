@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f6f1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src https://api.github.com; img-src 'self' data:; base-uri 'none'; object-src 'none'">
+    <title>记得 · 私有提醒</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./style.css">
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div class="brand"><span class="brand-mark">◉</span> 记得 <span class="brand-sub">REMINDERS</span></div>
+        <a class="top-link" href="https://github.com" target="_blank" rel="noreferrer">GitHub ↗</a>
+      </header>
+
+      <section class="hero">
+        <p class="eyebrow">YOUR OWN REPOSITORY, YOUR OWN REMINDERS</p>
+        <h1>把重要的事，<br><em>留给未来的自己。</em></h1>
+        <p class="intro">提醒保存在你的私有 GitHub 仓库。这个页面只在你的浏览器中读取和修改它。</p>
+      </section>
+
+      <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+      <section id="setup" class="panel setup-panel">
+        <div class="section-heading">
+          <div><p class="eyebrow">01 / CONNECT</p><h2>连接私有数据仓库</h2></div>
+        </div>
+        <p class="muted">先在 GitHub 新建一个私有仓库，并用 README 初始化。创建只允许访问该仓库、具有 Contents 读写权限的 fine-grained PAT。</p>
+        <form id="connect-form" class="form-stack">
+          <label>私有仓库 <input id="repo" name="repo" placeholder="你的用户名/reminder-data" autocomplete="off" required></label>
+          <label>GitHub Token <input id="token" name="token" type="password" placeholder="github_pat_..." autocomplete="off" required></label>
+          <label class="check-row"><input id="remember" name="remember" type="checkbox" checked> 在这台设备记住 Token</label>
+          <p class="hint">选择记住后，Token 会保存在当前浏览器。换设备需重新输入；不要在共享设备上勾选。</p>
+          <button class="primary-button" type="submit">连接仓库 <span>↗</span></button>
+        </form>
+      </section>
+
+      <div id="workspace" hidden>
+        <section class="summary-bar">
+          <div><span class="summary-number" id="active-count">0</span><span class="summary-label">条正在提醒</span></div>
+          <div><span class="summary-number" id="total-count">0</span><span class="summary-label">条全部提醒</span></div>
+          <div class="repo-box"><span>数据仓库</span><strong id="connected-repo"></strong><button type="button" id="disconnect">断开此设备</button></div>
+        </section>
+
+        <div class="columns">
+          <section class="panel compose-panel">
+            <div class="section-heading"><div><p class="eyebrow">02 / ADD</p><h2>新增提醒</h2></div><span class="heading-icon">＋</span></div>
+            <form id="add-form" class="form-stack">
+              <label>提醒什么 <input name="title" maxlength="100" placeholder="例如：交电费" required></label>
+              <label>备注 <textarea name="note" rows="3" maxlength="1000" placeholder="可选，写给未来的自己"></textarea></label>
+              <label>频率
+                <select id="schedule-type" name="type">
+                  <option value="once">临时 · 仅一次</option>
+                  <option value="monthly">每月</option>
+                  <option value="yearly">每年</option>
+                </select>
+              </label>
+              <div id="once-fields"><label>日期和时间 <input id="once-at" name="onceAt" type="datetime-local" required></label></div>
+              <div id="monthly-fields" hidden><label>每月几号 <input name="monthlyDay" type="number" min="1" max="31" value="1"></label></div>
+              <div id="yearly-fields" class="field-pair" hidden>
+                <label>月份 <input name="yearlyMonth" type="number" min="1" max="12" value="1"></label>
+                <label>日期 <input name="yearlyDay" type="number" min="1" max="31" value="1"></label>
+              </div>
+              <div id="recurring-time" hidden><label>提醒时间 <input name="recurringTime" type="time" value="09:00"></label></div>
+              <p class="hint">按小时检查到期提醒，实际发信可能晚于设定时间。短月份的 29～31 日按当月最后一天计算。</p>
+              <button class="primary-button" type="submit">保存提醒 <span>→</span></button>
+            </form>
+          </section>
+
+          <section class="panel list-panel">
+            <div class="section-heading"><div><p class="eyebrow">03 / MANAGE</p><h2>我的提醒</h2></div><span class="heading-icon">↗</span></div>
+            <div id="reminder-list" class="reminder-list"></div>
+          </section>
+        </div>
+
+        <section class="settings-row">
+          <form id="timezone-form"><label>重复提醒的时区 <input id="timezone" name="timeZone" list="timezones" required></label><button type="submit">保存时区</button></form>
+          <datalist id="timezones"><option value="Asia/Hong_Kong"><option value="Asia/Shanghai"><option value="Asia/Tokyo"><option value="Europe/London"><option value="America/New_York"></datalist>
+          <p>发邮件由 GitHub Actions 执行；此页面不会接触 SMTP 凭证。</p>
+        </section>
+      </div>
+
+      <footer>记得 <span>·</span> 数据属于你，提交记录也属于你。</footer>
+    </main>
+  </body>
+</html>

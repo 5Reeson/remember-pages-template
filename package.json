@@ -1,0 +1,15 @@
+{
+  "name": "reminder-pages-poc",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "send": "node src/send-reminders.js"
+  },
+  "dependencies": {
+    "nodemailer": "^7.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
