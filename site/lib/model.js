@@ -1,4 +1,4 @@
-import { SOLAR_TERMS, effectiveOccurrence } from "./schedule.js";
+import { SOLAR_TERMS, effectiveOccurrence } from "./schedule.js?v=2.2";
 
 const integer = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 const dateTime = (value) => typeof value === "string" && Number.isFinite(Date.parse(value)) && /[zZ]|[+-]\d\d:\d\d$/.test(value);

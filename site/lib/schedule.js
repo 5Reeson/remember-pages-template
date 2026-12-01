@@ -12,6 +12,12 @@ const ymd = ({ year, month, day }) => `${year}-${pad(month)}-${pad(day)}`;
 export const dateInZone = (value, tz) => ymd(localParts(value, tz));
 export const addDays = (date, days) => new Date(Date.parse(`${date}T12:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 const lastDay = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+function searchYears(schedule) {
+  if (schedule.leapPolicy === "leapOnly") return 80;
+  if (schedule.type === "nthWeekday" && schedule.nth === 5) return 40;
+  if (schedule.type === "yearly" && schedule.month === 2 && schedule.day === 29 && schedule.missingDay === "skip") return 8;
+  return 2;
+}
 
 // Convert wall-clock time without depending on the browser/runner's own zone.
 // In a DST gap we advance to the next matching wall-clock minute.
@@ -131,7 +137,7 @@ export function nextOccurrence(reminder, now = new Date(), timeZone = "Asia/Hong
     return occurrences(reminder, "0001-01-01", "9999-12-31", timeZone)[0] || null;
   }
   // An uncommon leap-month birthday may be several years away.
-  const years = reminder.schedule.leapPolicy === "leapOnly" ? 20 : 2;
+  const years = searchYears(reminder.schedule);
   const daily = ["daily", "weekly"].includes(reminder.schedule.type);
   const from = daily && Date.parse(zonedTime(today, reminder.schedule.time || "09:00", timeZone)) < +now ? addDays(today, 1) : today;
   return occurrences(reminder, from, `${Number(today.slice(0, 4)) + years}-12-31`, timeZone, daily ? 1 : Infinity).find((o) => Date.parse(o.at) >= +now) || null;
@@ -170,7 +176,7 @@ export function nextNotifications(reminder, now = new Date(), timeZone = "Asia/H
     return event ? notificationsFor(reminder, [event], timeZone).filter((n) => Date.parse(n.notifyAt) >= +now).slice(0, limit) : [];
   }
   const daysPerEvent = { daily: 1, weekly: 7, monthly: 32, lunarMonthly: 32 }[reminder.schedule.type];
-  const end = daysPerEvent ? addDays(today, Math.max(...offsets(reminder), 0) + daysPerEvent * (limit + 1)) : `${Number(today.slice(0, 4)) + (reminder.schedule.leapPolicy === "leapOnly" ? 20 : 2)}-12-31`;
+  const end = daysPerEvent ? addDays(today, Math.max(...offsets(reminder), 0) + daysPerEvent * (limit + 1)) : `${Number(today.slice(0, 4)) + searchYears(reminder.schedule)}-12-31`;
   const start = ["once", "interval"].includes(reminder.schedule.type) ? "1901-01-01" : today;
   const events = includeSnoozed(reminder, occurrences(reminder, start, end, timeZone), timeZone);
   return notificationsFor(reminder, events, timeZone)

@@ -55,6 +55,8 @@ test("月末、短月份缺日和闰日的两种处理方式", () => {
   assert.equal(nextDate(reminder({ type: "monthly", day: "last", time: "09:00" }), "2027-02-01T00:00:00Z"), "2027-02-28");
   assert.equal(nextDate(reminder({ type: "monthly", day: 31, missingDay: "skip", time: "09:00" }), "2027-04-01T00:00:00Z"), "2027-05-31");
   assert.equal(nextDate(reminder({ type: "yearly", month: 2, day: 29, missingDay: "skip", time: "09:00" }), "2027-01-01T00:00:00Z"), "2028-02-29");
+  assert.equal(nextDate(reminder({ type: "yearly", month: 2, day: 29, missingDay: "skip", time: "09:00" }), "2025-01-01T00:00:00Z"), "2028-02-29");
+  assert.equal(nextDate(reminder({ type: "nthWeekday", month: 2, nth: 5, weekday: 7, time: "09:00" }), "2026-01-01T00:00:00Z"), "2032-02-29");
 });
 
 test("提前提醒跨年，已经错过的多个阶段只补最近一个", () => {
