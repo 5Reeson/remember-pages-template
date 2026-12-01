@@ -5,7 +5,7 @@ const field = (form, name) => form.elements.namedItem(name);
 const storageKey = "reminder-pages-connection-v1";
 const defaultTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Hong_Kong";
 const emptyData = () => ({ version: 1, timeZone: defaultTimeZone, reminders: [] });
-const state = { repo: "", token: "", data: emptyData(), sha: null, saving: false, branch: "main" };
+const state = { repo: "", token: "", data: emptyData(), sha: null, saving: false, branch: "main", hasWorkflow: false };
 
 function notice(message, error = false) {
   const box = $("#notice");
@@ -59,7 +59,11 @@ async function connect(repo, token, remember) {
   const metadata = await response.json();
   if (!metadata.private) throw new Error("请连接私有仓库，避免公开提醒内容。");
   state.branch = metadata.default_branch || "main";
-  const { data, sha } = await readReminders();
+  const [{ data, sha }, workflow] = await Promise.all([
+    readReminders(),
+    api("/contents/.github/workflows/remind.yml").catch(() => null),
+  ]);
+  state.hasWorkflow = workflow?.ok || false;
   state.data = data;
   state.sha = sha;
   if (remember) localStorage.setItem(storageKey, JSON.stringify({ repo, token }));
@@ -175,9 +179,12 @@ function renderNotificationLinks() {
   const workflow = notificationWorkflow(pagesSource(window.location));
   const query = new URLSearchParams({ filename: ".github/workflows/remind.yml", value: workflow });
   $("#install-notifications").href = `${base}/new/${encodeURIComponent(state.branch)}?${query}`;
+  $("#install-notifications").hidden = state.hasWorkflow;
   $("#notification-actions").href = `${base}/actions/workflows/remind.yml`;
   $("#notification-issues").href = `${base}/issues`;
-  $("#notification-install-note").textContent = `在 ${state.repo} 添加；已有 remind.yml 时，直接查看任务即可。`;
+  $("#notification-install-note").textContent = state.hasWorkflow
+    ? `${state.repo} 已有定时工作流。请查看运行记录，并确认已开启 GitHub 邮件通知。`
+    : `将定时任务添加到 ${state.repo}；每个数据仓库只需添加一次。`;
 }
 
 function updateType() {
