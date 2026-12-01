@@ -67,6 +67,14 @@ textarea { resize: vertical; min-height: 88px; }
 .settings-row label { min-width: 220px; }
 .settings-row button { height: 44px; white-space: nowrap; }
 .settings-row p { font-size: 11px; color: #9aa092; max-width: 260px; margin: 0; line-height: 1.6; }
+.notification-panel { margin: 28px 0 36px; }
+.notification-panel .muted { max-width: 720px; margin-bottom: 20px; }
+.notification-tag { color: #587052; border: 1px solid #cbd3c7; border-radius: 3px; padding: 6px 9px; font-size: 11px; }
+.notification-links { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 18px 0; }
+.notification-links a { color: #365c3b; font-size: 13px; text-underline-offset: 4px; }
+.notification-panel details { border-top: 1px solid #dce0d5; margin-top: 22px; padding-top: 18px; font-size: 12px; line-height: 1.8; color: #6a7368; }
+.notification-panel summary { cursor: pointer; color: #41493d; }
+.notification-panel li { padding-left: 4px; margin: 8px 0; }
 footer { border-top: 1px solid #d8d9d0; padding: 24px 0 40px; color: #969d91; font-size: 11px; }
 footer span { color: #ca7553; margin: 0 5px; }
 @media (max-width: 790px) { .hero { padding: 48px 0; } .columns { grid-template-columns: 1fr; } .summary-bar { grid-template-columns: 1fr 1fr; } .repo-box { grid-column: 1 / -1; justify-self: start; flex-wrap: wrap; } .settings-row { display: block; } .settings-row p { margin-top: 18px; } }

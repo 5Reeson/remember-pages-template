@@ -66,7 +66,7 @@
                 <label>日期 <input name="yearlyDay" type="number" min="1" max="31" value="1"></label>
               </div>
               <div id="recurring-time" hidden><label>提醒时间 <input name="recurringTime" type="time" value="09:00"></label></div>
-              <p class="hint">按小时检查到期提醒，实际发信可能晚于设定时间。短月份的 29～31 日按当月最后一天计算。</p>
+              <p class="hint">启用下方通知后，按小时检查到期提醒，实际通知可能晚于设定时间。短月份的 29～31 日按当月最后一天计算。</p>
               <button class="primary-button" type="submit">保存提醒 <span>→</span></button>
             </form>
           </section>
@@ -80,9 +80,34 @@
         <section class="settings-row">
           <form id="timezone-form"><label>重复提醒的时区 <input id="timezone" name="timeZone" list="timezones" required></label><button type="submit">保存时区</button></form>
           <datalist id="timezones"><option value="Asia/Hong_Kong"><option value="Asia/Shanghai"><option value="Asia/Tokyo"><option value="Europe/London"><option value="America/New_York"></datalist>
-          <p>发邮件由 GitHub Actions 执行；此页面不会接触 SMTP 凭证。</p>
+          <p>保存提醒后，还需启用下方的自动通知。</p>
         </section>
       </div>
+
+      <section class="panel notification-panel" aria-labelledby="notification-heading">
+        <div class="section-heading"><div><p class="eyebrow">04 / NOTIFY</p><h2 id="notification-heading">让 GitHub 发通知</h2></div><span class="notification-tag">免 SMTP</span></div>
+        <p class="muted">到期后，机器人会在你的私有仓库新建一条 Issue 并指派给你。GitHub 按你的通知设置发邮件；处理后可关闭 Issue。</p>
+        <p id="notification-connect-hint" class="hint">连接上方的私有仓库后，这里会显示添加定时任务的入口。</p>
+        <div id="notification-links" hidden>
+          <div class="notification-links">
+            <a id="install-notifications" target="_blank" rel="noreferrer">① 添加定时任务 ↗</a>
+            <a id="notification-actions" target="_blank" rel="noreferrer">查看 / 手动运行任务 ↗</a>
+            <a id="notification-issues" target="_blank" rel="noreferrer">查看提醒 Issues ↗</a>
+          </div>
+          <p id="notification-install-note" class="hint"></p>
+        </div>
+        <div class="notification-links"><a href="https://github.com/settings/notifications" target="_blank" rel="noreferrer">② 开启 GitHub 邮件通知 ↗</a></div>
+        <details>
+          <summary>首次启用怎么做？</summary>
+          <ol>
+            <li>连接私有仓库后，点“添加定时任务”。在 GitHub 检查预填内容，点 Commit changes，提交到默认分支；这一步需要登录 GitHub。</li>
+            <li>在 GitHub 通知设置里，为参与的对话（Participating / Participating, @mentions and custom）开启 Email，并确认通知邮箱已验证。</li>
+            <li>确认私有仓库 Settings → General 的 Issues 已开启。组织仓库还需在 Actions Variables 设置 REMINDER_ASSIGNEE 为你的 GitHub 用户名。</li>
+            <li>回到页面添加一条几分钟后的临时提醒。到期后，打开“查看 / 手动运行任务”，点 Run workflow 测试；也可等待下一次小时检查。</li>
+          </ol>
+          <p>Issue 创建成功不等于邮件已经送达，请检查收件箱或垃圾邮件。关闭 Issue 不会关闭重复提醒；请在本页面使用开关。任务运行在私有仓库，会使用账号的 Actions 免费额度。</p>
+        </details>
+      </section>
 
       <footer>记得 <span>·</span> 数据属于你，提交记录也属于你。</footer>
     </main>

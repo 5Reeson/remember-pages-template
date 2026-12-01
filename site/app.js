@@ -1,9 +1,11 @@
+import { notificationWorkflow, pagesSource } from "./notification-setup.js";
+
 const $ = (selector) => document.querySelector(selector);
 const field = (form, name) => form.elements.namedItem(name);
 const storageKey = "reminder-pages-connection-v1";
 const defaultTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Hong_Kong";
 const emptyData = () => ({ version: 1, timeZone: defaultTimeZone, reminders: [] });
-const state = { repo: "", token: "", data: emptyData(), sha: null, saving: false };
+const state = { repo: "", token: "", data: emptyData(), sha: null, saving: false, branch: "main" };
 
 function notice(message, error = false) {
   const box = $("#notice");
@@ -56,6 +58,7 @@ async function connect(repo, token, remember) {
   if (!response.ok) throw new Error("无法连接仓库。请检查仓库名、Token 和权限。");
   const metadata = await response.json();
   if (!metadata.private) throw new Error("请连接私有仓库，避免公开提醒内容。");
+  state.branch = metadata.default_branch || "main";
   const { data, sha } = await readReminders();
   state.data = data;
   state.sha = sha;
@@ -104,6 +107,7 @@ function scheduleText(schedule) {
 }
 
 function render() {
+  renderNotificationLinks();
   $("#connected-repo").textContent = state.repo;
   $("#active-count").textContent = state.data.reminders.filter((item) => item.enabled).length;
   $("#total-count").textContent = state.data.reminders.length;
@@ -160,6 +164,20 @@ function render() {
     card.append(content, actions);
     list.append(card);
   }
+}
+
+function renderNotificationLinks() {
+  const connected = Boolean(state.repo);
+  $("#notification-links").hidden = !connected;
+  $("#notification-connect-hint").hidden = connected;
+  if (!connected) return;
+  const base = `https://github.com/${state.repo}`;
+  const workflow = notificationWorkflow(pagesSource(window.location));
+  const query = new URLSearchParams({ filename: ".github/workflows/remind.yml", value: workflow });
+  $("#install-notifications").href = `${base}/new/${encodeURIComponent(state.branch)}?${query}`;
+  $("#notification-actions").href = `${base}/actions/workflows/remind.yml`;
+  $("#notification-issues").href = `${base}/issues`;
+  $("#notification-install-note").textContent = `在 ${state.repo} 添加；已有 remind.yml 时，直接查看任务即可。`;
 }
 
 function updateType() {
@@ -242,6 +260,7 @@ $("#disconnect").addEventListener("click", () => {
   $("#workspace").hidden = true;
   $("#setup").hidden = false;
   $("#token").value = "";
+  renderNotificationLinks();
   notice("已断开此设备，并删除本地保存的 Token。");
 });
 

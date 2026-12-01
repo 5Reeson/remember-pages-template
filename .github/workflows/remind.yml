@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   send:
+    if: ${{ vars.DATA_REPO != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -26,6 +27,8 @@ jobs:
         env:
           DATA_REPO: ${{ vars.DATA_REPO }}
           DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          REMINDER_CHANNEL: ${{ vars.REMINDER_CHANNEL }}
+          REMINDER_ASSIGNEE: ${{ vars.REMINDER_ASSIGNEE }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
