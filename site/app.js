@@ -1,5 +1,5 @@
 import { notificationWorkflow, pagesSource } from "./notification-setup.js";
-import { createReminder, validateData, completeReminder, skipReminder, snoozeReminder } from "./lib/model.js";
+import { createReminder, validateData, completeReminder, skipReminder, snoozeReminder } from "./lib/model.js?v=2.2";
 import { nextOccurrence, nextNotifications, effectiveOccurrence, describeSchedule } from "./lib/schedule.js?v=2.2";
 import { PRESETS, HOLIDAYS, buildPreset } from "./lib/presets.js";
 
