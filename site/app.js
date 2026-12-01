@@ -378,12 +378,13 @@ function renderRuntime() {
   for (const [label, value] of [
     ["最近尝试", status.lastRunAt ? dateTime(status.lastRunAt) : "暂无"],
     ["最近成功检查", status.lastSuccessAt ? dateTime(status.lastSuccessAt) : "尚未成功"],
+    ["最近定时检查", status.lastScheduledSuccessAt ? dateTime(status.lastScheduledSuccessAt) : "尚未观察到定时触发"],
     ["通知渠道", status.channel === "smtp" ? "SMTP 邮件" : status.channel === "github" ? "GitHub 通知" : "未记录"],
     ["本次通知", typeof status.sentCount === "number" ? `${status.sentCount} 条` : "未记录"],
   ]) details.append(node("dt", label), node("dd", value));
-  if (status.lastScheduledSuccessAt) details.append(node("dt", "最近自动检查成功"), node("dd", dateTime(status.lastScheduledSuccessAt)));
   if (status.trigger) details.append(node("dt", "最近触发方式"), node("dd", ({ schedule: "定时触发", workflow_dispatch: "手动运行", push: "提醒清单更新", local: "本地运行" })[status.trigger] || status.trigger));
   box.append(details);
+  if (!status.lastScheduledSuccessAt) box.append(node("p", "已有检查记录，但自动定时触发尚待验证；可先在 Actions 手动检查已到期提醒。", "runtime-warning"));
   if (status.error) box.append(node("p", `最近一次失败：${status.error}`, "runtime-warning"));
   if (status.lastSuccessAt && Date.now() - Date.parse(status.lastSuccessAt) > 3 * 3600000) box.append(node("p", "距离上次成功检查已超过 3 小时，请查看 Actions 的运行状态。", "runtime-warning"));
 }
