@@ -7,7 +7,9 @@ export function notificationWorkflow(sourceRepo, ref = "main") {
 
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '7 * * * *'
+  push:
+    paths: ['reminders.json']
   workflow_dispatch:
 
 permissions:
@@ -21,6 +23,7 @@ concurrency:
 jobs:
   send:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,7 +34,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --omit=dev
       - run: npm run send
         env:
           DATA_REPO: \${{ github.repository }}

@@ -1,118 +1,141 @@
-# 记得：GitHub Pages 私有提醒 PoC
+# 记得 · GitHub 私有提醒
 
-一个可以自己部署的提醒页。页面放在公开的 GitHub Pages，提醒数据放在**你自己的私有仓库**。在网页里新增、开关或删除提醒时，页面通过 GitHub API 提交 `reminders.json`。到期后，GitHub Actions 机器人在私有仓库创建 Issue、指派给你，由 GitHub 的通知系统发邮件。**不需要 SMTP 或额外的邮件服务账号。** 也保留了可选的 SMTP 模式。
+一个可自行部署的提醒工具：公开 GitHub Pages 管理页面，私有仓库保存提醒，GitHub Actions 创建到期 Issue，由 GitHub 按通知设置发邮件。支持农历生日、节日预设、提前多次提醒，以及 CLI / MCP 管理。SMTP 也是可选渠道。
 
-> 这是体验版：目前按小时检查，不保证整点送达；不要用于必须准时收到的提醒。
+[体验页面](https://5reeson.github.io/remember-pages-template/)
 
-## 先体验网页（不配置邮件）
+## 可以做什么
 
-1. 打开本仓库，点 **Use this template → Create a new repository**，创建一个**公开**仓库。这是你的 Pages 和 Actions 仓库。不要把私人提醒写进这里。公开仓库的 fork 也可以承载页面，但用模板更适合创建自己的项目。
-2. 在 GitHub 再创建一个**私有**仓库，比如 `reminder-data`，勾选添加 README。它只保存提醒数据，不需要 Pages。
-3. 在 GitHub **Settings → Developer settings → Personal access tokens → Fine-grained tokens** 创建 Token：Resource owner 选自己；Repository access 只选 `reminder-data`；Repository permissions 的 **Contents** 选 **Read and write**。复制 Token。
-4. 回到公开仓库的 **Settings → Pages**，将 Source 设为 **GitHub Actions**。再到 **Actions → Deploy Pages → Run workflow** 首次部署。如果 GitHub 提示启用 Actions，先启用。
-5. 打开 Pages 地址，输入 `用户名/reminder-data` 和刚才的 Token。第一次保存提醒会自动创建私有仓库中的 `reminders.json`。
+- **11 个场景模板**：家人生日、农历生日、纪念日、房租账单、订阅续费、试用结束、证件合同到期、域名证书 Token 到期、联系家人、家居维护、临时提醒。
+- **18 个节日预设**：公历节日、农历节日、清明与冬至、按星期计算的母亲节和父亲节。勾选后才添加，不会默认订阅全部节日。
+- **11 类日期规则**：一次性、每天、每周、每月公历、每年公历、每年农历、每月农历、除夕、二十四节气、每年某月第 N 个星期几、完成后隔 N 天。
+- **多阶段通知**：例如生日前 7 天和当天，续费前 7 天和 1 天；每条可自定义最多 10 个提前阶段。
+- **查看与处理**：预览下一次公历日期和计划通知时间；编辑、开关、完成本次、跳过本次、24 小时后再提醒、搜索筛选、JSON 导入导出。
+- **Agent 入口**：本地 CLI 和 stdio MCP 读取、预览、增改、完成及稍后提醒，与网页使用同一份数据和日期规则。
+- **运行状态**：最近成功检查、最近定时检查、错误和已创建的通知链接，区分手动运行与自动调度。
 
-页面默认勾选“在这台设备记住 Token”。勾选后，同一浏览器以后可以直接新增和开关，不需要每次登录 GitHub。换设备、清除网站数据或 Token 失效后需要重新输入。共享设备不要勾选；可以随时点“断开此设备”清除本地 Token。
-
-### 隐私边界
-
-- **Pages 地址和页面代码是公开的，提醒数据仓库是私有的。** 部署工作流只上传 `site/` 文件夹，不会把提醒数据打包到 Pages。
-- 浏览器保存的 Token 可以读写所选私有仓库的内容；GitHub 无法把 `Contents: write` 缩到单个文件。这个 PoC 适合自己试用；不要在不信任的设备上保存 Token。
-- 不要在公开仓库的代码、变量或 Pages 页面里填写 SMTP 密码。SMTP 凭证只放在 Actions Secrets。
-
-## 可选：开启邮件提醒
-
-### 推荐：GitHub 通知（免 SMTP）
+## 部署：公开页面 + 私有数据
 
 ```mermaid
 flowchart LR
-  P[公开仓库的 Pages] -->|浏览器 PAT：Contents 读写| D[私有仓库 reminders.json]
-  A[私有仓库的定时 Actions] -->|内置 GITHUB_TOKEN| D
-  A -->|机器人创建并指派| I[私有仓库的 Issue]
-  I --> N[GitHub 通知 → 你的邮箱]
+  P[公开仓库 Pages] -->|浏览器 PAT| D[私有仓库 reminders.json]
+  M[本地 CLI / MCP] -->|仓库 PAT| D
+  A[私有仓库 Actions] -->|内置 GITHUB_TOKEN| D
+  A --> I[私有提醒 Issue]
+  I --> E[GitHub 通知邮件]
   A --> L[私有仓库 deliveries.json]
 ```
 
-**在网页上启用：**
+1. 从本仓库 **Use this template → Create a new repository** 创建一个公开程序仓库。私人提醒不要写在这里。
+2. 在该仓库的 **Settings → Pages → Source** 选择 **GitHub Actions**，运行 **Actions → Deploy Pages → Run workflow**。
+3. 创建并用 README 初始化一个私有数据仓库，例如 `你的用户名/reminder-data`。
+4. [创建 fine-grained PAT](https://github.com/settings/personal-access-tokens/new?name=Remember%20Pages&contents=write)：只授权私有数据仓库，权限为 **Contents: Read and write**。
+5. 打开 Pages，输入私有仓库名与 PAT。可勾选“在这台设备记住 Token”，同一浏览器后续编辑不需再次登录 GitHub。
+6. 在页面下方点“添加定时任务”，将预填的 `.github/workflows/remind.yml` 提交到私有仓库默认分支。已有此任务时无需重复添加。
+7. [GitHub 通知设置](https://github.com/settings/notifications)为参与的对话开启 **Email**，确认通知邮箱已验证。数据仓库 **Settings → General → Issues** 保持开启。
 
-1. 按上面的步骤连接私有仓库。浏览器的 PAT 仍只需 **Contents: Read and write**，无需 Issues 或 Workflows 权限。
-2. 在页面下方“让 GitHub 发通知”里点 **① 添加定时任务**。GitHub 会打开一个预填好内容的新文件页面；检查后将 `.github/workflows/remind.yml` 提交到私有仓库的默认分支。这一步需要登录 GitHub，只需做一次。
-3. 打开 [GitHub 通知设置](https://github.com/settings/notifications)，为参与的对话（Participating / Participating, @mentions and custom）开启 **Email**，确认通知邮箱已验证。
-4. 私有数据仓库的 **Settings → General → Features → Issues** 要开启。个人仓库默认指派给仓库主人；组织仓库需在该仓库的 **Actions Variables** 设置 `REMINDER_ASSIGNEE` 为有权访问仓库的 GitHub 用户名。
-5. 在页面添加几分钟后的临时提醒。到期后去**私有数据仓库**的 **Actions → Send reminders → Run workflow** 测试，或等待下一次小时检查。
+个人仓库默认指派给主人。组织仓库需在数据仓库的 **Actions Variables** 中设置 `REMINDER_ASSIGNEE`，填有仓库访问权的个人 GitHub 用户名。
 
-**也可以用本地命令完成第 1～2 步的仓库准备：** 安装并登录 [GitHub CLI](https://cli.github.com/)，在本项目目录运行：
+浏览器 PAT 只需 Contents 读写权限；机器人使用 Actions 自动提供的 `GITHUB_TOKEN`，无需额外 PAT、SMTP 凭证或付费邮件账号。运行程序从公开仓库检出，不执行私有数据仓库中的代码文件。
+
+### 用本地命令初始化或升级
+
+安装并登录 [GitHub CLI](https://cli.github.com/)，在项目目录执行：
 
 ```sh
-npm run setup:github -- 你的用户名/reminder-data 你的用户名/公开的Pages仓库
+npm ci
+npm run setup:github -- 你的用户名/reminder-data 你的用户名/公开程序仓库
 ```
 
-命令会创建私有数据仓库（若不存在）、初始化 `reminders.json` 并添加工作流。不会覆盖已有提醒或不同内容的工作流。命令会把运行程序固定到公开仓库当前 `main` 的 commit；网页生成的工作流默认跟随公开仓库的 `main`。后续升级固定版本时，可手动更新私有工作流的 `ref`。
+命令会创建私有数据仓库（如果不存在）、初始化提醒清单、安装定时任务，并把程序版本固定到公开仓库当前 `main` 的 commit。已有提醒不会被覆盖。
 
-定时任务**运行在私有数据仓库**，使用 GitHub 自动提供的机器人 Token；无需手动创建 Actions Secrets。它只需要 `contents: write`、`issues: write`。运行代码从公开程序仓库检出，不执行私有仓库里的代码文件。公开仓库继续部署 Pages。
+从旧 PoC 升级时，先更新私有仓库的发送工作流，再使用新日期规则：
 
-每个到期周期新建一条 Issue。关闭 Issue 表示处理了这次通知；关闭重复提醒要回到 Pages 使用开关。`deliveries.json` 防止重复发送；即使 Issue 已创建而写入发送记录失败，重跑也会从包括已关闭 Issue 在内的历史记录中找回它并补记。删除 Issue 或编辑其隐藏标记会破坏这一补记机制。切换通知渠道不会重发已经记录的周期。
+```sh
+npm run setup:github -- 你的用户名/reminder-data 你的用户名/公开程序仓库 --update
+```
 
-**投递边界：** 创建 Issue 成功只说明 GitHub 已接收通知事件，不代表邮件已到收件箱。邮件由你的通知偏好决定；首次测试请检查邮箱及垃圾邮件。默认每小时第 17 分钟请求运行，可能延迟。私有仓库的运行会消耗账号的 Actions 额度；没有配置额外预算时，请留意免费额度是否用尽。[GitHub 通知说明](https://docs.github.com/en/subscriptions-and-notifications/get-started/configuring-notifications) · [Actions 计费说明](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
+升级参数只更新本项目生成的通知工作流，不覆盖提醒清单或邮件设置。网页生成的工作流默认跟随公开程序仓库 `main`；CLI 安装的固定版本需要显式升级。
 
-### 可选：通过自己的 SMTP 发邮件
+## 日期与通知规则
 
-SMTP 配置由你完成。此模式仍可使用**公开 Pages 仓库**中原有的发送工作流；不要同时在私有仓库运行另一份定时发送任务，避免并发发送。配置齐全前，工作流只报告缺少配置。
+- 公历规则按提醒文件的时区解释。一次性日期由设备本地时间转成带时区的 ISO 时间保存。
+- 农历生日不要求出生年份；不知道年份时不会编造年龄。农历原始月日保留，每年重新换算公历。
+- **闰月策略**：`regular` 只用普通月；`preferLeap` 当年有闰月取闰月，否则取普通月；`leapOnly` 仅有该闰月的年份；`both` 普通月和闰月都提醒。
+- **大小月策略**：公历月末或农历三十不存在时，可选当月最后一天或跳过。公历 2 月 29 日也可选择非闰年按 2 月 28 日或跳过。
+- **除夕**取农历腊月最后一天，不固定为三十。**清明、冬至**按节气对应的中国历法公历日计算，选定时区控制当天几点通知；并非节气交接瞬间的闹钟。
+- 节日日期与官方放假、调休安排不同。本版提供节日提醒，不附带年度调休工作日数据。
+- 创建时已经过去的提前阶段不补发。运行中断错过多个阶段时，每个周期只补最近一个，重复事件最多补过去 7 天；未处理的一次性或维护提醒可以逾期补发。
+- “完成本次”“跳过本次”只影响当前目标周期。“完成后隔 N 天”从实际完成日重新计算；跳过维护提醒从跳过日重新计算。
+- 稍后提醒为当前周期增加独立通知阶段。“明天再提醒”指 24 小时后。
+- 关闭 Issue 只是处理该条 GitHub 通知，不会暂停重复提醒；请在 Pages/Agent 使用开关或完成操作。
 
-在**公开的 Pages 仓库**中设置：
+## 两份 JSON 与兼容性
+
+| 文件 | 内容 | 修改方 |
+| --- | --- | --- |
+| `reminders.json` | 提醒、日期规则、提前阶段、完成与跳过状态 | Pages / CLI / MCP |
+| `deliveries.json` | 通知阶段记录、Issue 链接和检查状态 | Actions |
+
+提醒文件当前为 `version: 2`；旧 `version: 1` 清单仍能读取。保存时写入完整 JSON 并携带文件 SHA，检测其他设备的并发修改。每次修改都有 Git commit。
+
+通知阶段分别去重。旧发送记录迁移后不会把已通知的周期重新发送；Issue 已创建但账本写入失败时，下一轮会从包括已关闭 Issue 在内的历史记录找回标记并补记。请保留通知 Issue 的隐藏标记。
+
+导入默认按 id 合并，也可明确选择替换；只修改提醒清单，不重置通知账本。修改现有提醒的规则后会重新预览，历史通知不会因此消失。
+
+## Actions 调度与投递边界
+
+私有工作流在**每小时第 7 分钟**请求定时运行；`reminders.json` 经用户 PAT 提交发生变化时也检查，并支持手动运行。数据变更检查不会等待未来时间；未来的提醒仍靠后续定时任务。
+
+GitHub Actions 可能延迟或丢弃计划事件；不保证分钟级送达。数据仓库 Actions 页面及网页的“最近定时检查”可用于确认真实运行。手动运行成功不代表自动调度已经验证。[GitHub 调度说明](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+
+Issue 创建成功不等于邮件已入箱。创建和指派可能产生多封 GitHub 通知邮件；每个阶段只创建一条 Issue，不承诺一条提醒只有一封邮件。实际邮件由 GitHub 通知设置决定。
+
+私有仓库运行会使用账号的 Actions 额度；本项目不会设置付费预算。公开仓库的计划工作流另有连续 60 天无活动自动禁用的规则；推荐方案的发送任务放在私有数据仓库。[Actions 计费](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
+
+## Agent 管理
+
+参见 [CLI / MCP 使用说明](docs/AGENT.md)。无需为此项目申请大模型 API；MCP 客户端提供模型。
+
+```sh
+node scripts/reminders-cli.js presets
+node scripts/reminders-cli.js preview --json '{"title":"农历生日预览","schedule":{"type":"lunarYearly","month":8,"day":15,"time":"09:00"}}'
+node scripts/reminders-cli.js list
+node src/mcp-server.js
+```
+
+写入需在环境中提供 `DATA_REPO` 与 `DATA_REPO_TOKEN`（或 `GH_TOKEN`）。MCP 是本地 stdio 服务，不是公开托管的 OAuth 服务。它包含 11 个工具，能让 Agent 管理同一份私有提醒。
+
+## 可选 SMTP
+
+邮件服务器配置由用户完成。选择一个发送工作流运行，避免公开和私有两份任务并发处理相同清单。
+
+公开程序仓库保留了 `.github/workflows/remind.yml`。如使用它跨仓库发送，在该公开仓库的 Actions 设置中提供：
 
 | 位置 | 名称 | 内容 |
 | --- | --- | --- |
-| Settings → Secrets and variables → Actions → Variables | `DATA_REPO` | 私有仓库的 `用户名/仓库名` |
-| 同处 → Variables | `REMINDER_CHANNEL` | `smtp`（省略时默认使用 GitHub 通知） |
-| 同处 → Secrets | `DATA_REPO_TOKEN` | 只允许访问私有数据仓库、具有 Contents 读写权限的 Token；建议和手机浏览器使用不同的 Token |
-| 同处 → Secrets | `SMTP_HOST` | SMTP 服务器地址 |
-| 同处 → Secrets | `SMTP_PORT` | 通常为 465 或 587，按邮件服务商要求填写 |
-| 同处 → Secrets | `SMTP_USER` | SMTP 登录用户名 |
-| 同处 → Secrets | `SMTP_PASS` | SMTP 密码或应用密码 |
-| 同处 → Secrets | `SMTP_TO` | 收取提醒的邮箱 |
-| 同处 → Secrets（可选） | `SMTP_FROM` | 发件地址；省略时用 `SMTP_USER` |
+| Variables | `DATA_REPO` | 私有数据仓库 owner/repo |
+| Variables | `REMINDER_CHANNEL` | `smtp`；默认是 `github` |
+| Secrets | `DATA_REPO_TOKEN` | 仅该数据仓库的 Contents 读写 PAT |
+| Secrets | `SMTP_HOST`、`SMTP_PORT` | SMTP 地址及端口，通常 465 / 587 |
+| Secrets | `SMTP_USER`、`SMTP_PASS` | 发信账号和应用密码 |
+| Secrets | `SMTP_TO` | 收件邮箱 |
+| Secrets（可选） | `SMTP_FROM` | 发件地址，默认 `SMTP_USER` |
 
-工作流每小时的第 17 分钟请求运行一次。GitHub 可能延迟定时任务；实际发送时间可能晚于页面设置的时间。可以在 **Actions → Send reminders → Run workflow** 手动试跑。第一次发送成功后，工作流会在私有数据仓库创建 `deliveries.json`，记录每条提醒已发送到哪个周期，避免每小时重复发。同一条提醒在邮件已发出、但提交发送记录失败的极端情况下可能重复发送。
+GitHub 通知模式与 SMTP 模式共用发送记录；切换渠道不会重发已处理周期。SMTP 已成功发送而发送记录最终写入失败时仍有重复邮件风险。
 
-**公开仓库计划任务的限制：** GitHub 会在公开仓库连续 60 天没有仓库活动时自动禁用计划任务，需要到 Actions 页面重新启用。推荐的 GitHub 通知模式把计划任务放在私有仓库，避开这项针对公开仓库的规则。[GitHub 官方说明](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+## 隐私
 
-高级用法：公开仓库的发送工作流也能设置 `REMINDER_CHANNEL=github`、使用对私有数据仓库具有 **Contents 和 Issues 读写权限**的 `DATA_REPO_TOKEN`。这种 PAT 会以用户身份创建 Issue；如果收件人就是 Token 主人，还需在 GitHub 邮件设置里开启 **Include your own updates / 自己的更新**，因此建议使用前面的私有仓库机器人方案。
+Pages 和程序代码公开，工作流只部署 `site/`；提醒和运行记录留在私有数据仓库。浏览器记住的 PAT 保存在该设备的网站数据中，断开设备会清除；它具有所选仓库 Contents 读写权限，不能缩小到单个 JSON 文件。
 
-## 提醒规则
-
-- **临时**：浏览器选择一次性的本地日期和时间，仓库保存为 UTC 时间。
-- **每月**：按设置的时区与日期发送。设为 29～31 日而当月没有该日期时，按当月最后一天计算。
-- **每年**：按设置的时区与月日发送；2 月 29 日在非闰年按 2 月 28 日计算。
-- 新建重复提醒时，如果本周期的设定时间已经过去，会从下一个周期开始。关闭的提醒不会发送。
-- 定时发送以 `reminders.json` 为准；更改时区会影响重复提醒的触发时间。
-
-## 本地运行
-
-前端是纯静态文件，不需要构建：
-
-```sh
-python3 -m http.server 8000 -d site
-```
-
-打开 `http://localhost:8000`。定时发送代码需要 Node.js 20+：
+## 本地开发与验证
 
 ```sh
 npm ci
 npm test
+python3 -m http.server 8000 -d site
 ```
 
-仅在自己配置好环境变量后，才运行 `npm run send`。
+前端是纯静态文件。农历库已打包在 `site/vendor/`，浏览器不请求第三方 CDN。更新农历依赖后运行 `npm run calendar:build`。
 
-## 文件
-
-- `site/`：Pages 页面；只包含公开的网页代码。
-- `src/schedule.js`：判断提醒是否到期。
-- `src/reminders.js`：读取私有仓库、创建提醒 Issue 或发送 SMTP 邮件、记录已发送周期。
-- `src/send-reminders.js`：发送程序入口。
-- `site/notification-setup.js`：生成私有仓库定时工作流，供页面和命令共用。
-- `scripts/setup-github.js`：用 GitHub CLI 初始化私有数据仓库和机器人工作流。
-- `.github/workflows/pages.yml`：部署 `site/`。
-- `.github/workflows/remind.yml`：公开仓库可选的跨仓库发送工作流。
-
-数据全部在用户自己的私有仓库中。以后增加托管版时，可以沿用 `reminders.json`，由服务端 GitHub App 代替浏览器 Token 来读写它。
+农历与节气采用 [lunar-javascript](https://github.com/6tail/lunar-javascript) 1.7.8（MIT）；生成文件和许可证随仓库发布。日期测试对照[香港天文台 2027 年历表](https://www.hko.gov.hk/tc/gts/time/calendar/text/files/T2027c.txt)和相关年份表。

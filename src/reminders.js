@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { dueOccurrence, describeSchedule } from "./schedule.js";
+import { dueNotifications, describeSchedule } from "./schedule.js";
+import { validateData } from "../site/lib/model.js";
 
 export async function sendReminders({
   env = process.env,
@@ -65,16 +66,28 @@ export async function sendReminders({
   if (channel === "github" && !assignee) throw new Error("组织仓库需要设置 REMINDER_ASSIGNEE 为你自己的 GitHub 用户名");
 
   const { data } = await readJson("reminders.json", { version: 1, reminders: [] });
-  if (!Array.isArray(data.reminders)) throw new Error("reminders.json 格式不正确");
+  validateData(data);
   const timeZone = data.timeZone || "Asia/Hong_Kong";
   const due = data.reminders.flatMap((reminder) => {
-    const key = dueOccurrence(reminder, now, timeZone);
-    return key ? [{ reminder, key }] : [];
+    return dueNotifications(reminder, now, timeZone).map((notification) => ({ reminder, ...notification }));
   });
-  const deliveries = await readJson("deliveries.json", { version: 1, sent: {} });
+  const deliveries = await readJson("deliveries.json", { version: 2, sent: {} });
+  if (deliveries.data.version === 1) deliveries.data.legacySent = { ...deliveries.data.sent };
+  deliveries.data.version = 2;
   deliveries.data.sent ||= {};
-  const pending = due.filter(({ reminder, key }) => deliveries.data.sent[reminder.id] !== key);
+  deliveries.data.notifications ||= {};
+  const trigger = env.GITHUB_EVENT_NAME || "local";
+  const status = deliveries.data.status ||= {};
+  status.lastRunAt = now.toISOString();
+  status.trigger = trigger;
+  status.channel = channel;
+  const pending = due.filter(({ reminder, key, occurrenceKey }) => !deliveries.data.notifications[key] && deliveries.data.legacySent?.[reminder.id] !== occurrenceKey);
   if (!pending.length) {
+    status.lastSuccessAt = now.toISOString();
+    if (trigger === "schedule") status.lastScheduledSuccessAt = now.toISOString();
+    status.sentCount = 0;
+    delete status.error;
+    await writeDeliveries(deliveries);
     log("目前没有尚未发送的到期提醒。");
     return { sent: 0 };
   }
@@ -101,18 +114,25 @@ export async function sendReminders({
   }) : null;
 
   let sent = 0;
-  for (const { reminder, key } of pending) {
-    const text = [reminder.title, reminder.note || "", `计划：${describeSchedule(reminder.schedule, timeZone)}`, `时区：${timeZone}`]
+  try {
+  for (const notification of pending) {
+    const { reminder, key, occurrenceKey, eventAt, offsetDays, snoozed } = notification;
+    const phase = snoozed ? "稍后提醒" : offsetDays ? `提前 ${offsetDays} 天` : "到期提醒";
+    const dateText = new Intl.DateTimeFormat("zh-CN", { timeZone, dateStyle: "full", timeStyle: "short" }).format(new Date(eventAt));
+    const text = [reminder.title, reminder.note || "", `本次日期：${dateText}`, `通知阶段：${phase}`, `计划：${describeSchedule(reminder.schedule, timeZone)}`, `时区：${timeZone}`, reminder.actionUrl ? `处理链接：${reminder.actionUrl}` : ""]
       .filter(Boolean).join("\n\n");
+    let issueUrl;
     if (channel === "github") {
-      const marker = createHash("sha256").update(JSON.stringify([reminder.id, key])).digest("hex");
+      // Preserve the original marker for day-of reminders during v1 migration.
+      const markerParts = snoozed ? [reminder.id, key] : offsetDays ? [reminder.id, occurrenceKey, offsetDays] : [reminder.id, occurrenceKey];
+      const marker = createHash("sha256").update(JSON.stringify(markerParts)).digest("hex");
       let issue = existing.get(marker);
       if (!issue) {
         issue = await request("/issues", {
           method: "POST",
           body: {
-            title: `提醒：${reminder.title}`,
-            body: `${text}\n\n处理后可以关闭这条 Issue；下一周期会另建一条。\n\n<!-- remember-pages:${marker} -->`,
+            title: offsetDays ? `提前 ${offsetDays} 天｜${reminder.title}` : `提醒：${reminder.title}`,
+            body: `${text}\n\n处理后可以关闭这条 Issue。${reminder.schedule.type === "once" ? "这是一次性提醒。" : "这不会关闭后续周期；要暂停请在提醒页面关闭开关。"}\n\n<!-- remember-pages:${marker} -->`,
             assignees: [assignee],
           },
         });
@@ -120,20 +140,32 @@ export async function sendReminders({
         sent++;
       }
       if (!issue.assignees?.some((user) => user.login.toLowerCase() === assignee.toLowerCase())) {
-        throw new Error("Issue 已创建但未能指派，请检查 REMINDER_ASSIGNEE 是否有仓库访问权限");
+        throw new Error("Issue 已创建但未能指派，请检查 REMINDER_ASSIGNEE，并在该 Issue 手动指派后重跑");
       }
+      issueUrl = issue.html_url;
       log(`提醒 Issue：${issue.html_url}`);
     } else {
       await transport.sendMail({
         from: env.SMTP_FROM || env.SMTP_USER,
         to: env.SMTP_TO,
-        subject: `提醒：${reminder.title}`,
+        subject: offsetDays ? `提前 ${offsetDays} 天｜${reminder.title}` : `提醒：${reminder.title}`,
         text,
       });
       sent++;
     }
-    deliveries.data.sent[reminder.id] = key;
+    if (offsetDays === 0 && !snoozed) deliveries.data.sent[reminder.id] = occurrenceKey;
+    deliveries.data.notifications[key] = { reminderId: reminder.id, occurrenceKey, offsetDays, eventAt, sentAt: now.toISOString(), ...(issueUrl ? { issueUrl } : {}), channel };
     await writeDeliveries(deliveries);
+  }
+  status.lastSuccessAt = now.toISOString();
+  if (trigger === "schedule") status.lastScheduledSuccessAt = now.toISOString();
+  status.sentCount = sent;
+  delete status.error;
+  await writeDeliveries(deliveries);
+  } catch (error) {
+    status.error = error.message;
+    try { await writeDeliveries(deliveries); } catch { /* Preserve the original error. */ }
+    throw error;
   }
   log(channel === "github" ? `已创建 ${sent} 条提醒 Issue；邮件由 GitHub 通知设置决定。` : `已发送 ${sent} 条邮件提醒。`);
   return { sent };

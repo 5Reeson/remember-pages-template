@@ -1,8 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { notificationWorkflow } from "../site/notification-setup.js";
 
-const repo = process.argv[2];
-const sourceRepo = process.argv[3] || "5Reeson/remember-pages-template";
+const args = process.argv.slice(2).filter((value) => value !== "--update");
+const repo = args[0];
+const sourceRepo = args[1] || "5Reeson/remember-pages-template";
+const update = process.argv.includes("--update");
 if (!repo || !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
   throw new Error("用法：npm run setup:github -- 用户名/reminder-data [公开的程序仓库]");
 }
@@ -27,8 +29,10 @@ if (!metadata) {
 if (!metadata.private) throw new Error("请选择私有数据仓库");
 if (!metadata.has_issues) throw new Error("请先在数据仓库 Settings → General 启用 Issues");
 const previous = optional(`repos/${repo}/contents/.github/workflows/remind.yml`);
-if (previous && Buffer.from(previous.content, "base64").toString("utf8") !== workflow) {
-  throw new Error("数据仓库已有不同的 remind.yml；请手动检查后更新，现有工作流未改动。");
+const previousText = previous ? Buffer.from(previous.content, "base64").toString("utf8") : "";
+if (previous && previousText !== workflow) {
+  if (!update) throw new Error("已有不同版本的 remind.yml；确认升级时在命令末尾加 --update，提醒数据不会改动。");
+  if (!previousText.includes(`repository: ${sourceRepo}`) || !previousText.includes("REMINDER_CHANNEL: github")) throw new Error("已有工作流不是此项目生成的 GitHub 通知任务，请手动检查后升级。");
 }
 if (!optional(`repos/${repo}/contents/reminders.json`)) {
   api(`repos/${repo}/contents/reminders.json`, {
@@ -36,8 +40,9 @@ if (!optional(`repos/${repo}/contents/reminders.json`)) {
     content: Buffer.from(`${JSON.stringify({ version: 1, timeZone: "Asia/Hong_Kong", reminders: [] }, null, 2)}\n`).toString("base64"),
   });
 }
-if (!previous) api(`repos/${repo}/contents/.github/workflows/remind.yml`, {
-  message: "Enable GitHub reminder notifications",
+if (!previous || previousText !== workflow) api(`repos/${repo}/contents/.github/workflows/remind.yml`, {
+  message: previous ? "Upgrade GitHub reminder notifications" : "Enable GitHub reminder notifications",
   content: Buffer.from(workflow).toString("base64"),
+  ...(previous ? { sha: previous.sha } : {}),
 });
 console.log(`已启用：${metadata.html_url}/actions\n程序固定到 ${sourceRepo}@${ref}\n请在 https://github.com/settings/notifications 开启参与通知的 Email；再到 Pages 连接 ${repo}。`);

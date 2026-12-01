@@ -7,109 +7,103 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src https://api.github.com; img-src 'self' data:; base-uri 'none'; object-src 'none'">
     <title>记得 · 私有提醒</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="./style.css?v=github-notifications-1">
-    <script type="module" src="./app.js?v=github-notifications-1"></script>
+    <link rel="stylesheet" href="./style.css?v=reminders-2">
+    <script type="module" src="./app.js?v=reminders-2"></script>
   </head>
   <body>
     <main class="shell">
       <header class="topbar">
         <div class="brand"><span class="brand-mark">◉</span> 记得 <span class="brand-sub">REMINDERS</span></div>
-        <a class="top-link" href="https://github.com" target="_blank" rel="noreferrer">GitHub ↗</a>
+        <a class="top-link" href="https://github.com/5Reeson/remember-pages-template" target="_blank" rel="noreferrer">GitHub ↗</a>
       </header>
-
       <section class="hero">
         <p class="eyebrow">YOUR OWN REPOSITORY, YOUR OWN REMINDERS</p>
         <h1>把重要的事，<br><em>留给未来的自己。</em></h1>
-        <p class="intro">提醒保存在你的私有 GitHub 仓库。这个页面只在你的浏览器中读取和修改它。</p>
+        <p class="intro">家人的生日、每月的账单、那些值得记住的日子。保存在你的私有仓库，交给 GitHub 提醒。</p>
       </section>
-
       <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
-
       <section id="setup" class="panel setup-panel">
-        <div class="section-heading">
-          <div><p class="eyebrow">01 / CONNECT</p><h2>连接私有数据仓库</h2></div>
-        </div>
-        <p class="muted">先在 GitHub 新建一个私有仓库，并用 README 初始化。创建只允许访问该仓库、具有 Contents 读写权限的 fine-grained PAT。</p>
+        <div class="section-heading"><div><p class="eyebrow">01 / CONNECT</p><h2>连接私有数据仓库</h2></div></div>
+        <p class="muted">先在 GitHub 新建一个私有仓库，并用 README 初始化。网页 Token 只需访问这个仓库，授予 Contents 读写权限。</p>
         <form id="connect-form" class="form-stack">
           <label>私有仓库 <input id="repo" name="repo" placeholder="你的用户名/reminder-data" autocomplete="off" required></label>
           <label>GitHub Token <input id="token" name="token" type="password" placeholder="github_pat_..." autocomplete="off" required></label>
           <label class="check-row"><input id="remember" name="remember" type="checkbox" checked> 在这台设备记住 Token</label>
-          <p class="hint">选择记住后，Token 会保存在当前浏览器。换设备需重新输入；不要在共享设备上勾选。</p>
+          <p class="hint">Token 只保存在当前浏览器。换设备需重新输入；共享设备请取消勾选。</p>
           <button class="primary-button" type="submit">连接仓库 <span>↗</span></button>
         </form>
       </section>
-
       <div id="workspace" hidden>
         <section class="summary-bar">
-          <div><span class="summary-number" id="active-count">0</span><span class="summary-label">条正在提醒</span></div>
+          <div><span class="summary-number" id="active-count">0</span><span class="summary-label">条已开启</span></div>
           <div><span class="summary-number" id="total-count">0</span><span class="summary-label">条全部提醒</span></div>
           <div class="repo-box"><span>数据仓库</span><strong id="connected-repo"></strong><button type="button" id="disconnect">断开此设备</button></div>
         </section>
-
+        <section class="panel preset-panel" aria-labelledby="preset-heading">
+          <div class="section-heading"><div><p class="eyebrow">02 / START WITH A PRESET</p><h2 id="preset-heading">从一件熟悉的事开始</h2></div></div>
+          <div id="preset-list" class="preset-list"></div>
+          <details class="holiday-picker">
+            <summary>批量添加节日</summary>
+            <p class="muted">只选你关心的节日。日期会按公历、农历或节气逐年计算。</p>
+            <form id="holiday-form">
+              <div id="holiday-list" class="holiday-list"></div>
+              <div class="holiday-options"><label>期望提醒时间 <input name="holidayTime" type="time" value="09:00" required></label><label>提前几天提醒 <input name="holidayOffsets" value="3, 0" placeholder="例如：7, 1, 0" required></label><button type="submit">添加所选节日</button></div>
+            </form>
+          </details>
+        </section>
         <div class="columns">
-          <section class="panel compose-panel">
-            <div class="section-heading"><div><p class="eyebrow">02 / ADD</p><h2>新增提醒</h2></div><span class="heading-icon">＋</span></div>
+          <section class="panel compose-panel" id="compose-panel">
+            <div class="section-heading"><div><p class="eyebrow">03 / COMPOSE</p><h2 id="compose-heading">新增提醒</h2></div><button id="cancel-edit" class="text-button" type="button" hidden>取消编辑</button></div>
+            <p id="preset-description" class="muted" hidden></p>
             <form id="add-form" class="form-stack">
-              <label>提醒什么 <input name="title" maxlength="100" placeholder="例如：交电费" required></label>
-              <label>备注 <textarea name="note" rows="3" maxlength="1000" placeholder="可选，写给未来的自己"></textarea></label>
-              <label>频率
+              <label>提醒什么 <input name="title" maxlength="100" placeholder="例如：妈妈生日" required></label>
+              <div class="field-pair"><label>分类 <select name="category" id="category"><option value="general">其他</option><option value="birthday">生日</option><option value="anniversary">纪念日</option><option value="holiday">节日</option><option value="bill">账单</option><option value="subscription">订阅</option><option value="expiry">到期事项</option><option value="family">家庭关怀</option><option value="developer">开发者事项</option><option value="maintenance">家居维护</option></select></label><label id="birth-year-field" hidden>出生年份（可不填）<input name="birthYear" type="number" min="1901" max="2100" placeholder="不知道可留空"></label></div>
+              <label>日期规则
                 <select id="schedule-type" name="type">
-                  <option value="once">临时 · 仅一次</option>
-                  <option value="monthly">每月</option>
-                  <option value="yearly">每年</option>
+                  <option value="once">临时 · 仅一次</option><option value="daily">每天</option><option value="weekly">每周</option><option value="monthly">每月 · 公历</option><option value="yearly">每年 · 公历</option><option value="lunarYearly">每年 · 农历</option><option value="lunarMonthly">每月 · 农历</option><option value="lunarEve">每年 · 除夕（腊月最后一天）</option><option value="solarTerm">每年 · 二十四节气</option><option value="nthWeekday">每年 · 某月第几个星期几</option><option value="interval">完成后隔 N 天</option>
                 </select>
               </label>
-              <div id="once-fields"><label>日期和时间 <input id="once-at" name="onceAt" type="datetime-local" required></label></div>
-              <div id="monthly-fields" hidden><label>每月几号 <input name="monthlyDay" type="number" min="1" max="31" value="1"></label></div>
-              <div id="yearly-fields" class="field-pair" hidden>
-                <label>月份 <input name="yearlyMonth" type="number" min="1" max="12" value="1"></label>
-                <label>日期 <input name="yearlyDay" type="number" min="1" max="31" value="1"></label>
-              </div>
-              <div id="recurring-time" hidden><label>提醒时间 <input name="recurringTime" type="time" value="09:00"></label></div>
-              <p class="hint">启用下方通知后，按小时检查到期提醒，实际通知可能晚于设定时间。短月份的 29～31 日按当月最后一天计算。</p>
-              <button class="primary-button" type="submit">保存提醒 <span>→</span></button>
+              <div id="once-fields"><label>日期和时间 <input id="once-at" name="onceAt" type="datetime-local" required></label><p class="hint" id="browser-timezone"></p></div>
+              <fieldset id="weekly-fields" class="plain-fieldset" hidden><legend>每周哪几天</legend><div class="weekday-options"><label><input type="checkbox" name="weekdays" value="1">一</label><label><input type="checkbox" name="weekdays" value="2">二</label><label><input type="checkbox" name="weekdays" value="3">三</label><label><input type="checkbox" name="weekdays" value="4">四</label><label><input type="checkbox" name="weekdays" value="5">五</label><label><input type="checkbox" name="weekdays" value="6">六</label><label><input type="checkbox" name="weekdays" value="7">日</label></div></fieldset>
+              <div id="calendar-fields" class="field-pair" hidden><label id="month-field">月份 <input name="month" type="number" min="1" max="12" value="1"></label><label id="day-field">日期 <input name="day" type="number" min="1" max="31" value="1"></label></div>
+              <label id="last-day-field" class="check-row" hidden><input name="lastDay" type="checkbox"> 每月最后一天</label>
+              <label id="missing-day-field" hidden>当月没有这个日期时 <select name="missingDay"><option value="last">按当月最后一天</option><option value="skip">跳过这个月／年</option></select></label>
+              <label id="leap-month-field" hidden>农历闰月规则 <select name="leapPolicy"><option value="regular">只过普通月的这一天</option><option value="preferLeap">闰月出生：有闰月过闰月，没有则过普通月</option><option value="leapOnly">仅在对应闰月存在时提醒</option><option value="both">普通月和闰月都提醒</option></select></label>
+              <label id="solar-term-field" hidden>节气 <select name="term"><option>清明</option><option>冬至</option><option>小寒</option><option>大寒</option><option>立春</option><option>雨水</option><option>惊蛰</option><option>春分</option><option>谷雨</option><option>立夏</option><option>小满</option><option>芒种</option><option>夏至</option><option>小暑</option><option>大暑</option><option>立秋</option><option>处暑</option><option>白露</option><option>秋分</option><option>寒露</option><option>霜降</option><option>立冬</option><option>小雪</option><option>大雪</option></select></label>
+              <div id="nth-fields" class="field-pair" hidden><label>第几个 <select name="nth"><option value="1">第一个</option><option value="2">第二个</option><option value="3">第三个</option><option value="4">第四个</option><option value="5">第五个</option><option value="-1">最后一个</option></select></label><label>星期几 <select name="weekday"><option value="1">星期一</option><option value="2">星期二</option><option value="3">星期三</option><option value="4">星期四</option><option value="5">星期五</option><option value="6">星期六</option><option value="7" selected>星期日</option></select></label></div>
+              <div id="interval-fields" hidden><label>每次完成后隔多少天 <input name="intervalDays" type="number" min="1" max="3650" value="90"></label><label>第一次提醒 <input name="firstAt" type="datetime-local"></label><p class="hint">点击提醒卡片上的“完成本次”后，再开始计算下一次。第一次日期按当前设备时区输入。</p></div>
+              <div id="recurring-time" hidden><label>期望提醒时间 <input name="recurringTime" type="time" value="09:00"></label></div>
+              <label>提前几天提醒 <input id="offset-days" name="offsets" value="0" placeholder="例如：7, 1, 0" required></label>
+              <p class="hint">用逗号分隔，0 表示当天。提醒使用下方设置的时区；实际通知等待 Actions 检查。</p>
+              <details class="extra-fields"><summary>备注与处理链接</summary><label>备注 <textarea name="note" rows="3" maxlength="1000" placeholder="例如：提前买礼物，记得打个电话"></textarea></label><label>处理链接 <input name="actionUrl" type="url" placeholder="https://…（可选）"></label></details>
+              <div id="schedule-preview" class="schedule-preview" aria-live="polite">填写日期后，这里会显示下一次发生日期和提醒时间。</div>
+              <button class="primary-button" type="submit"><span id="save-label">保存提醒</span><span aria-hidden="true">→</span></button>
             </form>
           </section>
-
           <section class="panel list-panel">
-            <div class="section-heading"><div><p class="eyebrow">03 / MANAGE</p><h2>我的提醒</h2></div><span class="heading-icon">↗</span></div>
+            <div class="section-heading"><div><p class="eyebrow">04 / MANAGE</p><h2>我的提醒</h2></div><button type="button" id="refresh" class="text-button">刷新</button></div>
+            <div class="list-controls"><label class="sr-only" for="search">搜索提醒</label><input id="search" type="search" placeholder="搜索提醒或备注"><label class="sr-only" for="list-filter">筛选提醒</label><select id="list-filter"><option value="all">全部</option><option value="active">已开启</option><option value="soon">未来 7 天</option><option value="off">已关闭</option></select></div>
             <div id="reminder-list" class="reminder-list"></div>
+            <div class="data-tools"><button id="export-data" type="button">导出 JSON</button><button id="import-data" type="button">导入 JSON</button><input id="import-file" type="file" accept="application/json,.json" hidden></div>
           </section>
         </div>
-
         <section class="settings-row">
-          <form id="timezone-form"><label>重复提醒的时区 <input id="timezone" name="timeZone" list="timezones" required></label><button type="submit">保存时区</button></form>
+          <form id="timezone-form"><label>提醒的时区 <input id="timezone" name="timeZone" list="timezones" required></label><button type="submit">保存时区</button></form>
           <datalist id="timezones"><option value="Asia/Hong_Kong"><option value="Asia/Shanghai"><option value="Asia/Tokyo"><option value="Europe/London"><option value="America/New_York"></datalist>
-          <p>保存提醒后，还需启用下方的自动通知。</p>
+          <p>提醒日期和通知记录均保存在私有仓库。下方可查看最近一次检查。</p>
         </section>
+        <section class="panel runtime-panel" aria-labelledby="runtime-heading"><div class="section-heading"><div><p class="eyebrow">05 / DELIVERY</p><h2 id="runtime-heading">最近的运行情况</h2></div></div><div id="runtime-status" aria-live="polite"></div><p class="hint">工作流已安装不代表自动运行已验证。请在 Actions 中检查 schedule 运行记录；Issue 创建成功也不代表邮件已经送达。</p></section>
       </div>
-
       <section class="panel notification-panel" aria-labelledby="notification-heading">
-        <div class="section-heading"><div><p class="eyebrow">04 / NOTIFY</p><h2 id="notification-heading">让 GitHub 发通知</h2></div><span class="notification-tag">免 SMTP</span></div>
+        <div class="section-heading"><div><p class="eyebrow">SETUP / NOTIFY</p><h2 id="notification-heading">让 GitHub 发通知</h2></div><span class="notification-tag">免 SMTP</span></div>
         <p class="muted">到期后，机器人会在你的私有仓库新建一条 Issue 并指派给你。GitHub 按你的通知设置发邮件；处理后可关闭 Issue。</p>
-        <p id="notification-connect-hint" class="hint">连接上方的私有仓库后，这里会显示添加定时任务的入口。</p>
-        <div id="notification-links" hidden>
-          <div class="notification-links">
-            <a id="install-notifications" target="_blank" rel="noreferrer">① 添加定时任务 ↗</a>
-            <a id="notification-actions" target="_blank" rel="noreferrer">查看 / 手动运行任务 ↗</a>
-            <a id="notification-issues" target="_blank" rel="noreferrer">查看提醒 Issues ↗</a>
-          </div>
-          <p id="notification-install-note" class="hint"></p>
-        </div>
+        <p id="notification-connect-hint" class="hint">连接私有仓库后，这里会显示添加定时任务的入口。</p>
+        <div id="notification-links" hidden><div class="notification-links"><a id="install-notifications" target="_blank" rel="noreferrer">① 添加定时任务 ↗</a><a id="notification-actions" target="_blank" rel="noreferrer">查看 / 手动运行任务 ↗</a><a id="notification-issues" target="_blank" rel="noreferrer">查看提醒 Issues ↗</a></div><p id="notification-install-note" class="hint"></p></div>
         <div class="notification-links"><a href="https://github.com/settings/notifications" target="_blank" rel="noreferrer">② 开启 GitHub 邮件通知 ↗</a></div>
-        <details>
-          <summary>首次启用怎么做？</summary>
-          <ol>
-            <li>连接私有仓库后，点“添加定时任务”。在 GitHub 检查预填内容，点 Commit changes，提交到默认分支；这一步需要登录 GitHub。</li>
-            <li>在 GitHub 通知设置里，为参与的对话（Participating / Participating, @mentions and custom）开启 Email，并确认通知邮箱已验证。</li>
-            <li>确认私有仓库 Settings → General 的 Issues 已开启。组织仓库还需在 Actions Variables 设置 REMINDER_ASSIGNEE 为你的 GitHub 用户名。</li>
-            <li>回到页面添加一条几分钟后的临时提醒。到期后，打开“查看 / 手动运行任务”，点 Run workflow 测试；也可等待下一次小时检查。</li>
-          </ol>
-          <p>Issue 创建成功不等于邮件已经送达，请检查收件箱或垃圾邮件。关闭 Issue 不会关闭重复提醒；请在本页面使用开关。任务运行在私有仓库，会使用账号的 Actions 免费额度。</p>
-        </details>
+        <details><summary>首次启用怎么做？</summary><ol><li>连接私有仓库后，点“添加定时任务”，在 GitHub 检查预填内容，提交到默认分支。已有工作流可直接查看运行记录。</li><li>在 GitHub 通知设置里，为参与的对话开启 Email，并确认通知邮箱已验证。</li><li>私有仓库 Settings → General 的 Issues 要开启。组织仓库还需设置 Actions Variable：REMINDER_ASSIGNEE，填写你的 GitHub 用户名。</li><li>创建几分钟后的临时提醒，到期后点“查看 / 手动运行任务”测试，或等待定时检查。</li></ol><p>关闭 Issue 不会关闭重复提醒。首次升级到新日期规则后，请确认数据仓库的工作流已使用新版程序；部署与升级说明见项目 README。</p></details>
       </section>
-
       <footer>记得 <span>·</span> 数据属于你，提交记录也属于你。</footer>
     </main>
+    <dialog id="import-dialog"><form method="dialog" id="import-confirm-form"><h2>导入提醒</h2><p id="import-summary"></p><label>导入方式 <select id="import-mode"><option value="merge">合并：同 ID 更新，其余保留</option><option value="replace">替换：用导入文件替换全部提醒</option></select></label><p class="hint">只导入提醒清单，不改变通知记录。替换时请先导出备份。</p><p id="import-error" class="runtime-warning" role="alert" hidden></p><div class="dialog-actions"><button value="cancel" type="button" id="cancel-import">取消</button><button type="submit" class="solid-button">确认并提交到仓库</button></div></form></dialog>
   </body>
 </html>

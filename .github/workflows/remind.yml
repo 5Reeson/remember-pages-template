@@ -2,7 +2,7 @@ name: Send reminders
 
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '7 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -16,13 +16,14 @@ jobs:
   send:
     if: ${{ vars.DATA_REPO != '' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --omit=dev
       - run: npm run send
         env:
           DATA_REPO: ${{ vars.DATA_REPO }}

@@ -3,9 +3,9 @@ name: Test
 on:
   push:
     branches: [main]
-    paths: ['src/**', 'test/**', 'site/notification-setup.js', 'package*.json', '.github/workflows/test.yml']
+    paths: ['src/**', 'scripts/**', 'test/**', 'site/lib/**', 'site/vendor/**', 'site/notification-setup.js', 'package*.json', '.github/workflows/test.yml']
   pull_request:
-    paths: ['src/**', 'test/**', 'site/notification-setup.js', 'package*.json', '.github/workflows/test.yml']
+    paths: ['src/**', 'scripts/**', 'test/**', 'site/lib/**', 'site/vendor/**', 'site/notification-setup.js', 'package*.json', '.github/workflows/test.yml']
 
 permissions:
   contents: read
