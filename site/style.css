@@ -36,6 +36,11 @@ textarea { resize: vertical; min-height: 88px; }
 .hint { color: #92988c; font-size: 11px; line-height: 1.6; margin: -8px 0 0; }
 .primary-button { display: flex; justify-content: space-between; align-items: center; border: 0; color: #fff; background: #334b36; border-radius: 3px; padding: 14px 17px; font-size: 13px; font-weight: 600; margin-top: 3px; }
 .primary-button:hover { background: #243a28; }
+.optional-login { border-top: 1px solid #e1e5db; margin-top: 22px; padding-top: 18px; }
+.optional-login summary { color: #587052; font-size: 13px; font-weight: 600; }
+.optional-login .muted { margin: 14px 0; }
+.secondary-button { width: 100%; margin-top: 16px; border: 1px solid #cbd3c7; background: transparent; color: #334b36; border-radius: 3px; padding: 12px 14px; font-size: 13px; font-weight: 600; }
+.secondary-button:hover { background: #e8efe5; }
 .primary-button span { font-size: 18px; font-weight: 400; }
 .notice { padding: 12px 15px; margin: -25px 0 30px; border-left: 3px solid #5e8258; background: #e8efe5; color: #36573a; font-size: 13px; line-height: 1.6; }
 .notice.error { background: #f8e9e4; border-color: #c75a42; color: #8d3828; }

@@ -2,13 +2,34 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8">
+    <script>
+      // Keep this origin check aligned with normalizeAuthOrigin in site/lib/session.js.
+      // A saved auth origin is added here, before other requests, so connect-src is that one origin and not every host.
+      (function () {
+        var extra = "";
+        try {
+          var raw = localStorage.getItem("reminder-pages-auth-origin-v1") || "";
+          if (!raw) {
+            var saved = JSON.parse(localStorage.getItem("reminder-pages-connection-v1") || "null");
+            if (saved && typeof saved.authOrigin === "string") raw = saved.authOrigin;
+          }
+          var url = new URL(raw);
+          var local = url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
+          if (!url.username && !url.password && (url.protocol === "https:" || local)) {
+            var origin = url.origin;
+            if (/^https?:\/\/[A-Za-z0-9.-]+(?::[0-9]+)?$/.test(origin)) extra = " " + origin;
+          }
+        } catch (error) {}
+        var policy = "default-src 'self'; script-src 'self'; style-src 'self'; connect-src https://api.github.com" + extra + "; img-src 'self' data:; base-uri 'none'; object-src 'none'";
+        document.write('<meta http-equiv="Content-Security-Policy" content="' + policy + '">');
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f7f6f1">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src https://api.github.com; img-src 'self' data:; base-uri 'none'; object-src 'none'">
     <title>记得 · 私有提醒</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="./style.css?v=reminders-2-2">
-    <script type="module" src="./app.js?v=reminders-2-2"></script>
+    <link rel="stylesheet" href="./style.css?v=reminders-2-3">
+    <script type="module" src="./app.js?v=reminders-2-3"></script>
   </head>
   <body>
     <main class="shell">
@@ -32,6 +53,13 @@
           <p class="hint">Token 只保存在当前浏览器。换设备需重新输入；共享设备请取消勾选。</p>
           <button class="primary-button" type="submit">连接仓库 <span>↗</span></button>
         </form>
+        <details class="optional-login">
+          <summary>可选：使用 GitHub 登录</summary>
+          <p class="muted">不使用这里时，上面的 Token 就是全部登录方式，浏览器只连接 GitHub。登录服务只负责换取和刷新令牌，不能读取或保存提醒内容。</p>
+          <label>登录服务地址 <input id="auth-origin" type="url" placeholder="https://your-worker.example" autocomplete="off" spellcheck="false"></label>
+          <p class="hint">填写维护者提供的地址，或你自己部署的 Worker。地址保存在这台设备上，用来连接登录服务；提醒数据仍然直接发给 api.github.com。第一次登录时，请在 GitHub 上只把应用安装到上面填写的私有仓库。</p>
+          <button type="button" id="github-login" class="secondary-button">使用 GitHub 登录</button>
+        </details>
       </section>
       <div id="workspace" hidden>
         <section class="summary-bar">
