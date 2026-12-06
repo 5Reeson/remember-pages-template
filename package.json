@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.js",
+    "auth:dry-run": "wrangler deploy --dry-run --config worker/wrangler.jsonc --outdir output/auth-worker",
     "send": "node src/send-reminders.js",
     "setup:github": "node scripts/setup-github.js",
     "calendar:build": "node scripts/build-calendar.js",
@@ -21,6 +22,7 @@
   "devDependencies": {
     "@modelcontextprotocol/client": "2.4.0",
     "esbuild": "0.28.2",
-    "lunar-javascript": "1.7.8"
+    "lunar-javascript": "1.7.8",
+    "wrangler": "^4.171.0"
   }
 }

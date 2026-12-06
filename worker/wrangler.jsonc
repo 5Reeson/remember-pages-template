@@ -1,0 +1,21 @@
+{
+  // Login broker for remember-pages-template. It exchanges GitHub App user tokens.
+  // It does not proxy api.github.com and does not store reminders.json or deliveries.json.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "remember-pages-auth",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-06",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 1 }
+  },
+  "vars": {
+    "ALLOW_LOCAL_RETURN": "false",
+    "RETURN_TO_ORIGINS": "",
+    "GITHUB_APP_SLUG": ""
+  },
+  // One-time login codes and PKCE verifiers only. Wrangler creates the namespace on deploy.
+  "kv_namespaces": [{ "binding": "AUTH_CODES" }]
+}

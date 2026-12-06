@@ -2,15 +2,16 @@ import { notificationWorkflow, pagesSource } from "./notification-setup.js";
 import { createReminder, validateData, completeReminder, skipReminder, snoozeReminder } from "./lib/model.js?v=2.2";
 import { nextOccurrence, nextNotifications, effectiveOccurrence, describeSchedule } from "./lib/schedule.js?v=2.2";
 import { PRESETS, HOLIDAYS, buildPreset } from "./lib/presets.js";
+import { accessTokenStillValid, authOriginKey, createFlow, exchangeRequest, loginUrl, normalizeAuthOrigin, pagesReturnTo, parseAuthError, parseAuthHash, parseFlow, pendingKey, refreshRequest, sessionFromTokenResponse, shouldRefresh, storageKey, suggestedAuthOrigin } from "./lib/session.js?v=2.3";
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 const field = (form, name) => form.elements.namedItem(name);
 const form = $("#add-form");
-const storageKey = "reminder-pages-connection-v1";
 const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Hong_Kong";
 const emptyData = () => ({ version: 2, timeZone: deviceTimeZone, reminders: [] });
-const state = { repo: "", token: "", data: emptyData(), sha: null, branch: "main", hasWorkflow: false, deliveries: {}, deliveriesError: "", saving: false, editing: null, imported: null };
+const state = { repo: "", token: "", session: null, remember: false, data: emptyData(), sha: null, branch: "main", hasWorkflow: false, deliveries: {}, deliveriesError: "", saving: false, editing: null, imported: null };
+const authErrors = { access_denied: "已取消 GitHub 授权。", server_error: "GitHub 登录没有完成，请重试。" };
 const categoryNames = { general: "其他", birthday: "生日", anniversary: "纪念日", holiday: "节日", bill: "账单", subscription: "订阅", expiry: "到期事项", care: "家庭关怀", family: "家庭关怀", developer: "开发者事项", custom: "其他", maintenance: "家居维护" };
 const timeZone = () => state.data.timeZone || deviceTimeZone;
 const toLocalInput = (value) => {
@@ -43,7 +44,29 @@ function decode(base64) {
   const binary = atob(base64.replace(/\s/g, ""));
   return new TextDecoder().decode(Uint8Array.from(binary, (character) => character.charCodeAt(0)));
 }
+let refreshInFlight = null;
+async function ensureAccessToken() {
+  if (!shouldRefresh(state.session)) return;
+  if (!refreshInFlight) refreshInFlight = refreshSession(state.session).finally(() => { refreshInFlight = null; });
+  try { await refreshInFlight; } catch (error) {
+    if (accessTokenStillValid(state.session)) return;
+    throw error;
+  }
+}
+async function refreshSession(session) {
+  const request = refreshRequest(session);
+  let response;
+  try { response = await fetch(request.url, request.init); } catch {
+    throw new Error("登录服务暂时无法刷新 GitHub 登录。未过期的访问令牌仍可继续使用；个人访问令牌的连接不经过登录服务。");
+  }
+  if (!response.ok) throw new Error("GitHub 登录已失效，请重新登录。个人访问令牌的连接不受影响。");
+  const next = sessionFromTokenResponse(session, await response.json());
+  state.session = next;
+  state.token = next.token;
+  persistSession(next, state.remember);
+}
 async function api(path, options = {}) {
+  await ensureAccessToken();
   return fetch(`https://api.github.com/repos/${state.repo}${path}`, { ...options, headers: {
     Accept: "application/vnd.github+json", Authorization: `Bearer ${state.token}`, "X-GitHub-Api-Version": "2022-11-28", ...options.headers,
   } });
@@ -68,18 +91,47 @@ async function load() {
   state.deliveries = deliveries.data;
   state.deliveriesError = deliveries.error || "";
 }
-async function connect(repo, token, remember) {
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error("仓库格式应为 用户名/仓库名");
-  state.repo = repo;
-  state.token = token;
+function readJsonStore(store, key) {
+  try { return JSON.parse(store.getItem(key) || "null"); } catch { store.removeItem(key); return null; }
+}
+function persistSession(record, remember) {
+  const stored = record.auth === "github" ? record : { repo: record.repo, token: record.token };
+  const saved = JSON.stringify(stored);
+  if (remember) {
+    localStorage.setItem(storageKey, saved);
+    sessionStorage.removeItem(storageKey);
+  } else if (record.auth === "github") {
+    localStorage.removeItem(storageKey);
+    sessionStorage.setItem(storageKey, saved);
+  } else {
+    localStorage.removeItem(storageKey);
+    sessionStorage.removeItem(storageKey);
+  }
+  if (record.authOrigin) localStorage.setItem(authOriginKey, record.authOrigin);
+}
+function savedConnection() {
+  const local = readJsonStore(localStorage, storageKey);
+  if (local?.repo && local?.token) return { record: local, remember: true };
+  const tab = readJsonStore(sessionStorage, storageKey);
+  if (tab?.repo && tab?.token && tab.auth === "github") return { record: tab, remember: false };
+  return null;
+}
+async function connect(record, remember) {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(record.repo || "")) throw new Error("仓库格式应为 用户名/仓库名");
+  state.repo = record.repo;
+  state.token = record.token;
+  state.session = record.auth === "github" ? record : { repo: record.repo, token: record.token };
+  state.remember = Boolean(remember);
   const response = await api("");
-  if (!response.ok) throw new Error("无法连接仓库。请检查仓库名、Token 和 Contents 权限。");
+  if (!response.ok) {
+    const hint = state.session.auth === "github" ? " 使用 GitHub 登录时，还需把对应的 GitHub App 安装到这个私有仓库（Contents 读写）。" : "";
+    throw new Error(`无法连接仓库。请检查仓库名、Token 和 Contents 权限。${hint}`);
+  }
   const metadata = await response.json();
   if (!metadata.private) throw new Error("请连接私有仓库，避免公开提醒内容。");
   state.branch = metadata.default_branch || "main";
   await load();
-  if (remember) localStorage.setItem(storageKey, JSON.stringify({ repo, token }));
-  else localStorage.removeItem(storageKey);
+  persistSession(state.session, state.remember);
   $("#setup").hidden = true;
   $("#workspace").hidden = false;
   render();
@@ -414,10 +466,10 @@ function render() {
 
 $("#connect-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const button = event.currentTarget.querySelector("button");
+  const button = event.currentTarget.querySelector("button[type=submit]");
   button.disabled = true;
   try {
-    await connect($("#repo").value.trim(), $("#token").value.trim(), $("#remember").checked);
+    await connect({ repo: $("#repo").value.trim(), token: $("#token").value.trim() }, $("#remember").checked);
     $("#token").value = "";
     notice("连接成功。提醒保存在你的私有仓库。");
   } catch (error) { notice(error.message, true); }
@@ -544,7 +596,9 @@ $("#import-confirm-form").addEventListener("submit", async (event) => {
 $("#disconnect").addEventListener("click", () => {
   if (state.saving) return;
   localStorage.removeItem(storageKey);
-  Object.assign(state, { repo: "", token: "", data: emptyData(), sha: null, deliveries: {}, editing: null });
+  sessionStorage.removeItem(storageKey);
+  sessionStorage.removeItem(pendingKey);
+  Object.assign(state, { repo: "", token: "", session: null, remember: false, data: emptyData(), sha: null, deliveries: {}, editing: null });
   $("#workspace").hidden = true;
   $("#setup").hidden = false;
   $("#token").value = "";
@@ -552,17 +606,71 @@ $("#disconnect").addEventListener("click", () => {
   resetEditor();
   notice("已断开此设备，并清除本地保存的 Token。");
 });
+$("#github-login").addEventListener("click", () => {
+  const repo = $("#repo").value.trim();
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { notice("仓库格式应为 用户名/仓库名", true); return; }
+  const authOrigin = normalizeAuthOrigin($("#auth-origin").value);
+  if (!authOrigin) { notice("请填写登录服务地址，例如你部署的 Worker 的 https 源。", true); return; }
+  const flow = createFlow();
+  localStorage.setItem(authOriginKey, authOrigin);
+  sessionStorage.setItem(pendingKey, JSON.stringify({ repo, remember: $("#remember").checked, authOrigin, flow }));
+  location.assign(loginUrl(authOrigin, pagesReturnTo(location.href), flow));
+});
 
 $("#browser-timezone").textContent = `一次性日期按当前设备时区 ${deviceTimeZone} 输入。`;
 renderPresets();
 resetEditor();
-try {
-  const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
-  if (saved?.repo && saved?.token) {
-    $("#repo").value = saved.repo;
-    connect(saved.repo, saved.token, true).catch((error) => {
-      localStorage.removeItem(storageKey);
-      notice(`自动连接失败：${error.message}`, true);
-    });
+async function finishGitHubLogin(parsed) {
+  const pending = readJsonStore(sessionStorage, pendingKey);
+  if (!pending?.repo || pending.flow !== parsed.flow) {
+    notice("这次 GitHub 登录和当前页面发起的连接对不上，已忽略。", true);
+    return false;
   }
-} catch { localStorage.removeItem(storageKey); }
+  sessionStorage.removeItem(pendingKey);
+  const authOrigin = normalizeAuthOrigin(pending.authOrigin);
+  if (!authOrigin) throw new Error("登录服务地址无效。请重新填写后再登录。");
+  const request = exchangeRequest(authOrigin, parsed.code);
+  const response = await fetch(request.url, request.init);
+  if (!response.ok) throw new Error("登录服务没有完成令牌交换。请重新使用 GitHub 登录。");
+  const record = sessionFromTokenResponse({ repo: pending.repo, authOrigin }, await response.json());
+  $("#repo").value = pending.repo;
+  await connect(record, pending.remember);
+  $("#token").value = "";
+  notice("已使用 GitHub 登录。提醒仍直接保存在你的私有仓库。");
+  return true;
+}
+function prefillAuthOrigin() {
+  const origin = normalizeAuthOrigin(localStorage.getItem(authOriginKey) || "") || normalizeAuthOrigin(suggestedAuthOrigin);
+  if (origin && !$("#auth-origin").value) $("#auth-origin").value = origin;
+}
+async function boot() {
+  prefillAuthOrigin();
+  const hash = location.hash;
+  const parsed = parseAuthHash(hash);
+  const authError = parseAuthError(hash);
+  const flow = parseFlow(hash);
+  if (parsed || authError) history.replaceState(null, "", `${location.pathname}${location.search}`);
+  if (authError) {
+    const pending = readJsonStore(sessionStorage, pendingKey);
+    if (pending?.flow && pending.flow === flow) {
+      sessionStorage.removeItem(pendingKey);
+      notice(authErrors[authError] || "GitHub 登录没有完成，请重试。", true);
+    }
+  }
+  if (parsed) {
+    try { if (await finishGitHubLogin(parsed)) return; } catch (error) {
+      notice(error.message, true);
+      return;
+    }
+  }
+  const saved = savedConnection();
+  if (!saved) return;
+  $("#repo").value = saved.record.repo;
+  if (saved.record.authOrigin) $("#auth-origin").value = saved.record.authOrigin;
+  try { await connect(saved.record, saved.remember); } catch (error) {
+    localStorage.removeItem(storageKey);
+    sessionStorage.removeItem(storageKey);
+    notice(`自动连接失败：${error.message}`, true);
+  }
+}
+boot();

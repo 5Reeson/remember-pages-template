@@ -1,0 +1,18 @@
+{
+  "name": "remember-pages-auth",
+  "private": true,
+  "type": "module",
+  "cloudflare": {
+    "bindings": {
+      "GITHUB_CLIENT_ID": {
+        "description": "GitHub App client ID from this Worker's /setup/callback. It is public, but it is not a personal access token and it is not the reminder data."
+      },
+      "GITHUB_CLIENT_SECRET": {
+        "description": "GitHub App client secret from /setup/callback. GitHub shows it once. Do not commit it or paste a PAT here."
+      },
+      "STATE_SECRET": {
+        "description": "Random string of at least 32 characters, for example `openssl rand -hex 32`. Signs login state. Not a GitHub token."
+      }
+    }
+  }
+}

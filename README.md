@@ -18,7 +18,9 @@
 
 ```mermaid
 flowchart LR
-  P[公开仓库 Pages] -->|浏览器 PAT| D[私有仓库 reminders.json]
+  P[公开仓库 Pages] -->|默认：浏览器 PAT| D[私有仓库 reminders.json]
+  P -->|可选：GitHub 登录后的用户令牌| D
+  W[Cloudflare Worker] -.->|只换取和刷新令牌| P
   M[本地 CLI / MCP] -->|仓库 PAT| D
   A[私有仓库 Actions] -->|内置 GITHUB_TOKEN| D
   A --> I[私有提醒 Issue]
@@ -56,6 +58,18 @@ npm run setup:github -- 你的用户名/reminder-data 你的用户名/公开程�
 ```
 
 升级参数只更新本项目生成的通知工作流，不覆盖提醒清单或邮件设置。网页生成的工作流默认跟随公开程序仓库 `main`；CLI 安装的固定版本需要显式升级。
+
+## 可选：用 GitHub 登录
+
+上面的 PAT 仍然是默认方式。不点「使用 GitHub 登录」时，页面不会请求登录服务，依赖和以前一样只有 GitHub。
+
+可选登录使用一个 Cloudflare Worker 做令牌交换。Worker 不代理 `api.github.com`，也不读取或写入 `reminders.json` / `deliveries.json`。登录完成后，Pages 仍用浏览器里的用户令牌直接访问 GitHub。页面和提醒内容继续留在使用者自己的模板仓库、GitHub Pages 和私有数据仓库。
+
+同一个 Worker 可以服务本模板的 Pages，也可以服务别人用模板生成的 `*.github.io` 站点。授权回调留在 Worker 上，完成后按校验过的 `return_to` 回到调用方的页面。默认只允许 `https://<用户名>.github.io`。自建 Worker 可以把 `RETURN_TO_ORIGINS` 收成指定源。
+
+页面不写死某一个 Worker 域名。连接面板里可以填写维护者公布的地址，也可以填写自己部署的 Worker 源。浏览器会把这个源加入 `connect-src`，不会对所有主机开放连接。
+
+GitHub App 用户令牌大约 8 小时过期，并带有刷新令牌。Worker 可以刷新令牌，但刷新失败时：PAT 连接不受影响；浏览器里尚未过期的访问令牌仍可继续直接调用 GitHub。详细步骤、密钥名称和尚未替你完成的点击，见 [登录服务说明](docs/AUTH.md)。
 
 ## 日期与通知规则
 
@@ -127,6 +141,8 @@ GitHub 通知模式与 SMTP 模式共用发送记录；切换渠道不会重发�
 ## 隐私
 
 Pages 和程序代码公开，工作流只部署 `site/`；提醒和运行记录留在私有数据仓库。浏览器记住的 PAT 保存在该设备的网站数据中，断开设备会清除；它具有所选仓库 Contents 读写权限，不能缩小到单个 JSON 文件。
+
+可选的 GitHub 登录使用 GitHub App 的用户令牌，权限是所安装仓库的 Contents 读写，同样不能缩到单个 JSON 文件。请只把应用安装到私有数据仓库。勾选「在这台设备记住 Token」时，访问令牌和刷新令牌写入同一条本地连接记录；不勾选时只留在当前标签页。Worker 最多把一次性交接码保留约 2 分钟，不保存提醒内容。登录服务地址由使用者填写，一个恶意的登录服务有机会在换令牌时看到令牌，因此只填写你信任的地址。
 
 ## 本地开发与验证
 
